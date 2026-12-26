@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZCST-KG · 珠海科技学院知识星系观测台</title>
+  <style>
+    :root {
+      --bg: #000104;
+      --glass: rgba(2, 5, 11, 0.78);
+      --glass-strong: rgba(3, 7, 15, 0.92);
+      --border: rgba(125, 211, 252, 0.16);
+      --border-strong: rgba(125, 211, 252, 0.44);
+      --cyan: #7DD3FC;
+      --blue: #38BDF8;
+      --gold: #E9B95B;
+      --text: #EBF4FF;
+      --soft: #8EA4C2;
+      --dim: #4E6380;
+      --chip: rgba(125, 211, 252, 0.06);
+      --shadow: 0 20px 56px rgba(0, 0, 0, 0.82);
+    }
+
+    body.light {
+      --bg: #F3F6FB;
+      --glass: rgba(255, 255, 255, 0.82);
+      --glass-strong: rgba(255, 255, 255, 0.94);
+      --border: rgba(20, 40, 80, 0.12);
+      --border-strong: rgba(180, 110, 20, 0.45);
+      --cyan: #0D9488;
+      --blue: #2563EB;
+      --gold: #B97719;
+      --text: #142033;
+      --soft: #4B5D7A;
+      --dim: #7C8CA8;
+      --chip: rgba(20, 40, 80, 0.05);
+      --shadow: 0 12px 34px rgba(15, 23, 42, 0.10);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: "Microsoft YaHei", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #stage { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas.hover-node { cursor: pointer; }
+    canvas:active { cursor: grabbing; }
+
+    /* High-contrast dark charcoal/black cursors in light mode so mouse never disappears on light backdrop */
+    body.light {
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2 L4 19 L9 14.5 L12.5 21.5 L15.2 20.2 L11.7 13.3 L18 13.3 Z' fill='%23111827' stroke='%23ffffff' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, default;
+    }
+    body.light canvas {
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='4.2' fill='%23111827' stroke='%23ffffff' stroke-width='1.8'/%3E%3Cpath d='M13 2 V7 M13 19 V24 M2 13 H7 M19 13 H24' stroke='%23111827' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") 13 13, grab;
+    }
+    body.light canvas.hover-node,
+    body.light button,
+    body.light a,
+    body.light input[type='range'],
+    body.light .chip,
+    body.light .nbr-item {
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2 L4 19 L9 14.5 L12.5 21.5 L15.2 20.2 L11.7 13.3 L18 13.3 Z' fill='%230F172A' stroke='%23ffffff' stroke-width='1.8' stroke-linejoin='round'/%3E%3Ccircle cx='18' cy='18' r='3.5' fill='%230D9488' stroke='%23ffffff' stroke-width='1.2'/%3E%3C/svg%3E") 4 2, pointer;
+    }
+    body.light canvas:active {
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='5.5' fill='%230F172A' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E") 13 13, grabbing;
+    }
+    body.light input[type='text'] {
+      cursor: text;
+    }
+
+    /* Precision Sci-Fi Corner Reticle Brackets */
+    .hud-corner {
+      position: fixed; width: 22px; height: 22px; pointer-events: none; z-index: 12;
+      border-color: var(--border-strong); border-style: solid; opacity: 0.65;
+    }
+    .hud-corner.tl { top: 10px; left: 10px; border-width: 1.5px 0 0 1.5px; }
+    .hud-corner.tr { top: 10px; right: 10px; border-width: 1.5px 1.5px 0 0; }
+    .hud-corner.bl { bottom: 10px; left: 10px; border-width: 0 0 1.5px 1.5px; }
+    .hud-corner.br { bottom: 10px; right: 10px; border-width: 0 1.5px 1.5px 0; }
+
+    .glass {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px) saturate(145%);
+      -webkit-backdrop-filter: blur(18px) saturate(145%);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    /* Top-left Observatory Brand */
+    .brand {
+      position: fixed; top: 18px; left: 22px; z-index: 22;
+      display: flex; align-items: center; gap: 11px;
+      padding: 7px 18px 7px 8px; border-radius: 999px;
+    }
+    .brand img {
+      width: 36px; height: 36px; border-radius: 50%; object-fit: cover;
+      background: #fff; border: 1.5px solid var(--gold);
+      box-shadow: 0 0 16px rgba(246, 197, 107, 0.45);
+    }
+    .brand-tag {
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 9.5px; letter-spacing: 1.4px; color: var(--cyan);
+      text-transform: uppercase;
+    }
+    .brand-title { font-size: 13.5px; font-weight: 700; letter-spacing: 0.4px; margin-top: 1px; }
+    .brand-sub {
+      font-size: 10.6px; color: var(--soft); margin-top: 1px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Center Precision Control Dock */
+    .dock {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 24;
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 13px; border-radius: 999px;
+    }
+    .search-wrap { display: flex; align-items: center; gap: 6px; }
+    .search-wrap input {
+      width: 152px; background: transparent; border: none;
+      border-bottom: 1px solid var(--border); color: var(--text);
+      font-size: 12px; padding: 5px 5px; outline: none;
+      transition: border-color 0.2s, width 0.25s;
+    }
+    .search-wrap input::placeholder { color: var(--dim); }
+    .search-wrap input:focus { border-bottom-color: var(--cyan); width: 185px; }
+
+    .sep { width: 1px; height: 18px; background: var(--border); }
+
+    .slider-item {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; color: var(--soft); white-space: nowrap;
+    }
+    .slider-item input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      width: 66px; height: 2.5px; border-radius: 99px;
+      background: rgba(130, 195, 255, 0.25); outline: none; cursor: pointer;
+    }
+    .slider-item input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--cyan); box-shadow: 0 0 10px var(--cyan); cursor: pointer;
+    }
+    .slider-item strong {
+      font-family: Consolas, monospace; font-size: 11.5px;
+      color: var(--text); min-width: 28px; text-align: right;
+    }
+
+    /* Top-right Controls */
+    .actions {
+      position: fixed; top: 18px; right: 22px; z-index: 22;
+      display: flex; align-items: center; gap: 7px;
+    }
+
+    .pill {
+      padding: 7px 12px; border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--glass); backdrop-filter: blur(16px);
+      color: var(--text); font-size: 11.5px; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap; transition: all 0.18s;
+      box-shadow: var(--shadow);
+    }
+    .pill:hover { border-color: var(--cyan); background: rgba(94, 234, 212, 0.12); transform: translateY(-1px); }
+    .pill.gold {
+      background: linear-gradient(135deg, #FDE29B 0%, #E5A535 100%);
+      color: #201202; border-color: transparent;
+    }
+    body.light .pill.gold {
+      background: linear-gradient(135deg, #C62828 0%, #8E1A1C 100%);
+      color: #fff;
+    }
+    .pill.mini { padding: 4px 10px; box-shadow: none; background: var(--chip); font-size: 11.2px; }
+    .pill.active-on { border-color: var(--cyan); color: var(--cyan); }
+
+    /* Bottom-left Planet Legend */
+    .legend {
+      position: fixed; left: 22px; bottom: 22px; z-index: 18;
+      padding: 13px 15px; border-radius: 18px; width: 226px;
+    }
+    .legend-hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 9px;
+    }
+    .legend-title {
+      font-family: Consolas, monospace;
+      font-size: 10px; font-weight: 700; letter-spacing: 1.2px; color: var(--cyan);
+    }
+    .legend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; }
+    .legend-item {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 11.2px; color: var(--soft); cursor: pointer;
+      padding: 3px 5px; border-radius: 7px; transition: all 0.15s;
+    }
+    .legend-item:hover { background: var(--chip); color: var(--text); }
+    .legend-item.dim { opacity: 0.25; }
+    .legend-thumb {
+      width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+      object-fit: cover; box-shadow: 0 0 6px rgba(255,255,255,0.22);
+    }
+
+    /* Bottom-center Star-Jump Bar */
+    .jump-bar {
+      position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 18;
+      display: flex; align-items: center; gap: 5px;
+      padding: 6px 10px; border-radius: 999px;
+      max-width: 50vw; overflow-x: auto;
+    }
+    .jump-lbl {
+      font-family: Consolas, monospace; font-size: 10px; letter-spacing: 0.8px;
+      color: var(--cyan); margin: 0 5px 0 6px; white-space: nowrap;
+    }
+    .jump-chip {
+      padding: 5px 11px; border-radius: 999px; border: 1px solid transparent;
+      background: var(--chip); color: var(--soft);
+      font-size: 11.4px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      transition: all 0.16s;
+    }
+    .jump-chip:hover { border-color: var(--cyan); color: var(--text); background: rgba(94, 234, 212, 0.14); }
+
+    /* Bottom-right Sci-Fi Telemetry HUD */
+    .telemetry {
+      position: fixed; right: 22px; bottom: 22px; z-index: 16;
+      padding: 9px 13px; border-radius: 14px;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 10.5px; line-height: 1.6; color: var(--soft);
+      pointer-events: none; min-width: 196px;
+    }
+    .telemetry strong { color: var(--cyan); font-weight: 700; }
+
+    /* Right Holographic Planet Inspector */
+    .inspector {
+      position: fixed; right: 22px; top: 76px; width: 316px;
+      max-height: calc(100vh - 168px); overflow-y: auto;
+      padding: 18px; border-radius: 20px;
+      background: var(--glass-strong); border: 1px solid var(--border-strong);
+      backdrop-filter: blur(22px); box-shadow: var(--shadow);
+      z-index: 26; display: none;
+    }
+    .inspector.show { display: block; animation: slideIn 0.22s ease-out; }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+    .ins-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+    .ins-planet-preview {
+      width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+      object-fit: cover; filter: drop-shadow(0 0 10px rgba(94, 234, 212, 0.35));
+    }
+    .ins-title-col { flex: 1; min-width: 0; }
+    .ins-code { font-family: Consolas, monospace; font-size: 9.5px; letter-spacing: 1.2px; color: var(--cyan); }
+    .ins-top h2 { font-size: 16px; line-height: 1.3; margin-top: 2px; word-break: break-word; }
+    .ins-close {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--chip);
+      color: var(--soft); cursor: pointer; flex-shrink: 0; font-size: 12px;
+    }
+    .ins-close:hover { color: var(--text); border-color: var(--cyan); }
+    .ins-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 11px; }
+    .ins-tag {
+      font-size: 10.6px; font-weight: 700; padding: 3px 9px;
+      border-radius: 999px; background: var(--chip); border: 1px solid var(--border);
+    }
+    .ins-desc { font-size: 12.4px; line-height: 1.66; color: var(--soft); margin-bottom: 13px; }
+    .ins-actions { display: flex; gap: 7px; margin-bottom: 13px; }
+    .ins-sec {
+      font-family: Consolas, monospace; font-size: 10px; font-weight: 700;
+      letter-spacing: 1px; color: var(--cyan); margin-bottom: 7px;
+    }
+    .nbr-list { display: flex; flex-direction: column; gap: 5px; }
+    .nbr-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 6px 10px; border-radius: 10px; background: var(--chip);
+      border: 1px solid transparent; font-size: 12px; cursor: pointer; transition: all 0.15s;
+    }
+    .nbr-item:hover { border-color: var(--cyan); background: rgba(94, 234, 212, 0.12); }
+    .nbr-item small { color: var(--dim); font-size: 10.4px; white-space: nowrap; }
+
+    .toast {
+      position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
+      padding: 8px 18px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      z-index: 40; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 1220px) {
+      .dock { top: 70px; max-width: calc(100vw - 28px); }
+    }
+    @media (max-width: 840px) {
+      .legend, .telemetry { display: none; }
+      .jump-bar { max-width: calc(100vw - 24px); }
+      .inspector { width: calc(100vw - 24px); right: 12px; top: auto; bottom: 12px; max-height: 46vh; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage"><canvas id="galaxyCanvas"></canvas></div>
+
+  <div class="hud-corner tl"></div>
+  <div class="hud-corner tr"></div>
+  <div class="hud-corner bl"></div>
+  <div class="hud-corner br"></div>
+
+  <!-- Top-left Brand -->
+  <div class="brand glass">
+    <img src="./xiaofushi.png" alt="小福狮" />
+    <div>
+      <div class="brand-tag">ZCST-KG // DEEP SPACE OBSERVATORY</div>
+      <div class="brand-title">珠海科技学院 · 写实知识星系</div>
+      <div class="brand-sub" id="graphStats">正在校准星历坐标...</div>
+    </div>
+  </div>
+
+  <!-- Top-center Dock (Default MAX density 800 & MAX spread 4.0x) -->
+  <div class="dock glass">
+    <div class="search-wrap">
+      <input id="searchInput" type="text" placeholder="跃迁目标（竹园 / 图书馆）" />
+      <button class="pill mini" id="searchBtn">跃迁</button>
+      <button class="pill mini" id="resetBtn">全景</button>
+    </div>
+    <span class="sep"></span>
+    <label class="slider-item" title="星系呈现星体数量">
+      密度 <input id="limitSlider" type="range" min="80" max="800" step="20" value="800" />
+      <strong id="limitVal">800</strong>
+    </label>
+    <label class="slider-item" title="行星与星环广袤间距">
+      间隙 <input id="spreadSlider" type="range" min="1.2" max="4.0" step="0.1" value="4.0" />
+      <strong id="spreadVal">4.0x</strong>
+    </label>
+    <span class="sep"></span>
+    <button class="pill mini active-on" id="orbitBtn" title="开关星系缓慢公转">公转: 开</button>
+  </div>
+
+  <!-- Top-right Actions -->
+  <div class="actions">
+    <button class="pill" id="themeBtn">浅色星图</button>
+    <button class="pill gold" id="exportBtn">导出高清图</button>
+    <a class="pill" href="../">返回总览</a>
+    <a class="pill" href="../assistant/">小福狮对话</a>
+  </div>
+
+  <!-- Bottom-left Legend -->
+  <div class="legend glass">
+    <div class="legend-hdr">
+      <span class="legend-title">PLANETARY CLASSES</span>
+    </div>
+    <div class="legend-grid" id="legendGrid"></div>
+  </div>
+
+  <!-- Bottom-center Quick Star Jumps -->
+  <div class="jump-bar glass">
+    <span class="jump-lbl">WARP //</span>
+    <button class="jump-chip" data-focus="图书馆">图书馆</button>
+    <button class="jump-chip" data-focus="教务处">教务处</button>
+    <button class="jump-chip" data-focus="知味园">知味园</button>
+    <button class="jump-chip" data-focus="竹园">竹园</button>
+    <button class="jump-chip" data-focus="三灶东站">三灶东站</button>
+    <button class="jump-chip" data-focus="校园卡">校园卡</button>
+    <button class="jump-chip" data-focus="微专业">微专业</button>
+  </div>
+
+  <!-- Bottom-right Sci-Fi Telemetry -->
+  <div class="telemetry glass" id="telemetry">
+    <div>SECTOR: <strong id="telSector">ZCST-CORE</strong></div>
+    <div>COORDS: <strong id="telCoord">+0000, +0000</strong></div>
+    <div>SCALE : <strong id="telZoom">1.00x</strong> &nbsp; LINKS: <strong id="telLinks">0</strong></div>
+  </div>
+
+  <!-- Right Planet Inspector -->
+  <div class="inspector" id="inspector">
+    <div class="ins-top">
+      <img id="insThumb" class="ins-planet-preview" src="./sun_core.png" alt="" />
+      <div class="ins-title-col">
+        <div class="ins-code" id="insCode">CELESTIAL BODY // TARGET LOCKED</div>
+        <h2 id="insName">星球档案</h2>
+      </div>
+      <button class="ins-close" id="insClose">✕</button>
+    </div>
+    <div class="ins-tags" id="insTags"></div>
+    <div class="ins-desc" id="insDesc"></div>
+    <div class="ins-actions">
+      <button class="pill gold" style="box-shadow:none;" id="insFocusBtn">跃迁并以此星为核心</button>
+      <a class="pill mini" id="insAskBtn" href="../assistant/">问小福狮</a>
+    </div>
+    <div class="ins-sec" id="insNbrTitle">GRAVITY LINKS</div>
+    <div class="nbr-list" id="insNbrList"></div>
+  </div>
+
+  <div class="toast glass" id="toast"></div>
+
+  <script>
+    const PLANET_TYPES = {
+      organization: { label: '组织部门', color: '#FF7D6B', ringCol: 'rgba(255,180,155,0.55)', arm: 0 },
+      location:     { label: '地点场馆', color: '#42E2B8', ringCol: 'rgba(130,245,220,0.55)', arm: 1 },
+      concept:      { label: '规则概念', color: '#60A5FA', ringCol: 'rgba(165,210,255,0.55)', arm: 2 },
+      artifact:     { label: '证件设施', color: '#F6C56B', ringCol: 'rgba(255,224,155,0.62)', arm: 3 },
+      method:       { label: '流程方法', color: '#B494FF', ringCol: 'rgba(210,185,255,0.55)', arm: 0 },
+      event:        { label: '活动事件', color: '#FF9E64', ringCol: 'rgba(255,205,160,0.55)', arm: 1 },
+      content:      { label: '手册文档', color: '#38D8EB', ringCol: 'rgba(155,240,252,0.55)', arm: 2 },
+      data:         { label: '数据指标', color: '#F472B6', ringCol: 'rgba(255,180,220,0.55)', arm: 3 },
+      person:       { label: '角色人员', color: '#8C9EFF', ringCol: 'rgba(190,205,255,0.55)', arm: 0 },
+      other:        { label: '小行星群', color: '#9DB0CC', ringCol: 'rgba(195,212,235,0.45)', arm: 2 },
+    };
+
+    function getMeta(t) { return PLANET_TYPES[t] || PLANET_TYPES.other; }
+
+    // Preload photorealistic Milky Way backdrop, SDO plasma Sun, and 10 planet sprites!
+    const milkyImg = new Image();
+    milkyImg.src = './milkyway_bg.png';
+    const sunImg = new Image();
+    sunImg.src = './sun_core.png';
+    const planetImgs = {};
+    Object.keys(PLANET_TYPES).forEach(k => {
+      const im = new Image();
+      im.src = `./planets/${k}.png`;
+      planetImgs[k] = im;
+    });
+
+    const canvas = document.getElementById('galaxyCanvas');
+    const ctx = canvas.getContext('2d');
+    const statsEl = document.getElementById('graphStats');
+    const legendGrid = document.getElementById('legendGrid');
+    const toastEl = document.getElementById('toast');
+    const limitSlider = document.getElementById('limitSlider');
+    const limitVal = document.getElementById('limitVal');
+    const spreadSlider = document.getElementById('spreadSlider');
+    const spreadVal = document.getElementById('spreadVal');
+    const searchInput = document.getElementById('searchInput');
+    const inspector = document.getElementById('inspector');
+    const orbitBtn = document.getElementById('orbitBtn');
+    const telSector = document.getElementById('telSector');
+    const telCoord = document.getElementById('telCoord');
+    const telZoom = document.getElementById('telZoom');
+    const telLinks = document.getElementById('telLinks');
+
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    let nodes = [];
+    let edges = [];
+    let nodeMap = new Map();
+    let dustParticles = [];
+    let maxRadiusWorld = 1800;
+
+    let camX = 0, camY = 0, zoom = 0.24;
+    let mouseNormX = 0, mouseNormY = 0;
+    let hoverNode = null;
+    let selectedNode = null;
+    let dragNode = null;
+    let isPanning = false;
+    let lastMX = 0, lastMY = 0;
+    let activeFilter = null;
+    let currentFocus = '';
+    let orbitOn = true;
+    let galaxyRot = 0;
+    let pulseT = 0;
+    let meteor = null;
+    let nextMeteorAt = performance.now() + 4500;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    // Build Legend with actual miniature planet thumbnails!
+    Object.entries(PLANET_TYPES).forEach(([k, m]) => {
+      const el = document.createElement('div');
+      el.className = 'legend-item';
+      el.dataset.type = k;
+      el.innerHTML = `<img class="legend-thumb" src="./planets/${k}.png" alt="" /><span>${m.label}</span>`;
+      el.addEventListener('click', () => {
+        activeFilter = activeFilter === k ? null : k;
+        document.querySelectorAll('.legend-item').forEach(it => {
+          it.classList.toggle('dim', !!activeFilter && it.dataset.type !== activeFilter);
+        });
+      });
+      legendGrid.appendChild(el);
+    });
+
+    function resize() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      canvas.style.width = W + 'px';
+      canvas.style.height = H + 'px';
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function seedSpiralDust(galaxyR) {
+      dustParticles = [];
+      const tints = ['#BAE6FD', '#FDE68A', '#DDD6FE', '#A7F3D0', '#FBCFE8'];
+      for (let i = 0; i < 420; i++) {
+        const arm = i % 4;
+        const frac = Math.pow(Math.random(), 0.78);
+        const r = 140 + frac * galaxyR * 1.05;
+        const a = (arm / 4) * Math.PI * 2 + Math.pow(frac, 0.75) * Math.PI * 2.15 + (Math.random() - 0.5) * (0.28 + frac * 0.75);
+        dustParticles.push({
+          baseX: Math.cos(a) * r,
+          baseY: Math.sin(a) * r,
+          sz: Math.random() * 2.2 + 0.7,
+          alpha: Math.random() * 0.45 + 0.12,
+          color: tints[i % tints.length],
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+
+
+    let __STATIC_GRAPH = null;
+    let __STATIC_ADJ = null;
+    let __STATIC_NMAP = null;
+    async function ensureStaticGraph() {
+      if (__STATIC_GRAPH) return __STATIC_GRAPH;
+      const r = await fetch('./graph_data.json');
+      __STATIC_GRAPH = await r.json();
+      __STATIC_NMAP = new Map();
+      __STATIC_ADJ = new Map();
+      for (const n of __STATIC_GRAPH.nodes) {
+        __STATIC_NMAP.set(n.id, n);
+        __STATIC_ADJ.set(n.id, []);
+      }
+      for (const e of __STATIC_GRAPH.edges) {
+        if (__STATIC_ADJ.has(e.s) && __STATIC_ADJ.has(e.t)) {
+          __STATIC_ADJ.get(e.s).push({ nb: e.t, l: e.l, d: e.d });
+          __STATIC_ADJ.get(e.t).push({ nb: e.s, l: e.l, d: e.d });
+        }
+      }
+      return __STATIC_GRAPH;
+    }
+
+    async function loadGraph(focus = '') {
+      currentFocus = focus;
+      const limit = Number(limitSlider.value);
+      try {
+        const G = await ensureStaticGraph();
+        let chosen = [];
+        let centerId = null;
+        if (focus) {
+          let target = __STATIC_NMAP.has(focus) ? focus : null;
+          if (!target) {
+            const low = focus.toLowerCase();
+            const hits = G.nodes.filter(n => n.id.toLowerCase().includes(low)).sort((a, b) => b.degree - a.degree);
+            target = hits.length ? hits[0].id : null;
+          }
+          if (!target) { showToast(`未在星系中找到「${focus}」`); return; }
+          const cap = Math.min(limit, 180);
+          const nbrs = (__STATIC_ADJ.get(target) || []).map(x => x.nb).sort((a, b) => (__STATIC_NMAP.get(b)?.degree || 0) - (__STATIC_NMAP.get(a)?.degree || 0));
+          const set = new Set([target]);
+          for (const nb of nbrs) { if (set.size >= cap) break; set.add(nb); }
+          if (set.size < Math.min(cap, 28)) {
+            for (const nb of nbrs.slice(0, 8)) {
+              for (const x of (__STATIC_ADJ.get(nb) || [])) {
+                if (set.size >= Math.min(cap, 40)) break;
+                set.add(x.nb);
+              }
+            }
+          }
+          chosen = [...set];
+          centerId = target;
+        } else {
+          const sortedAll = [...G.nodes].sort((a, b) => b.degree - a.degree).slice(0, limit);
+          chosen = sortedAll.map(n => n.id);
+          centerId = chosen[0] || null;
+        }
+        const cset = new Set(chosen);
+        const subNodes = chosen.map(id => {
+          const n = __STATIC_NMAP.get(id);
+          return { id: n.id, label: n.label, type: n.type, desc: n.desc, degree: n.degree, isCenter: id === centerId };
+        });
+        const subEdges = [];
+        for (const e of G.edges) {
+          if (cset.has(e.s) && cset.has(e.t)) {
+            subEdges.push({ source: e.s, target: e.t, label: e.l, desc: e.d, weight: 1.0 });
+          }
+        }
+        const data = { totalNodes: G.totalNodes, totalEdges: G.totalEdges, focus: centerId, nodes: subNodes, edges: subEdges };
+        statsEl.textContent = focus
+          ? `聚焦「${data.focus}」· ${data.nodes.length} 星体 / ${data.edges.length} 航线（全库 ${data.totalNodes.toLocaleString()}）`
+          : `全库 ${data.totalNodes.toLocaleString()} 星体 · ${data.totalEdges.toLocaleString()} 航线 · 当前 ${data.nodes.length} 颗`;
+        telSector.textContent = focus ? focus.slice(0, 10) : 'ZCST-GALAXY';
+        telLinks.textContent = String(data.edges.length);
+
+        buildGalaxyLayout(data.nodes, data.edges);
+        if (focus && data.focus && nodeMap.has(data.focus)) {
+          selectNode(nodeMap.get(data.focus));
+        } else {
+          selectedNode = null;
+          inspector.classList.remove('show');
+        }
+      } catch (e) {
+        console.error(e);
+        showToast('星系静态数据加载失败');
+      }
+    }
+
+    function buildGalaxyLayout(rawNodes, rawEdges) {
+      const spread = Number(spreadSlider.value);
+      const sorted = [...rawNodes].sort((a, b) => (b.isCenter ? 1e9 : b.degree) - (a.isCenter ? 1e9 : a.degree));
+      const maxDeg = Math.max(...sorted.map(n => n.degree), 1);
+      const N = sorted.length;
+      const arms = 4;
+      const baseGalaxyR = Math.max(1050, 620 + Math.sqrt(N) * 36) * (0.48 + spread * 0.25);
+      maxRadiusWorld = baseGalaxyR;
+      galaxyRot = 0;
+
+      nodes = sorted.map((n, i) => {
+        const meta = getMeta(n.type);
+        if (i === 0) {
+          return { ...n, bx: 0, by: 0, x: 0, y: 0, r: 52, isStar: true, hasRing: false, fixedCenter: true };
+        }
+        const rank = i / Math.max(N - 1, 1);
+        const armIdx = currentFocus ? (i % arms) : meta.arm;
+        const dist = 205 + Math.pow(rank, 0.72) * (baseGalaxyR - 205);
+        const twist = Math.pow(rank, 0.76) * Math.PI * 2.2;
+        const h1 = Math.sin(i * 12.9898) * 43758.5453;
+        const j1 = (h1 - Math.floor(h1)) - 0.5;
+        const h2 = Math.sin(i * 78.233) * 43758.5453;
+        const j2 = (h2 - Math.floor(h2)) - 0.5;
+
+        const armSpread = currentFocus ? (0.42 * rank + 0.08) : (0.14 + rank * 0.62);
+        const angle = (armIdx / arms) * Math.PI * 2 + twist + j1 * armSpread * 2.0;
+        const finalDist = dist + j2 * (60 + rank * 120);
+
+        const degNorm = Math.sqrt(n.degree / maxDeg);
+        const planetR = i <= 12
+          ? Math.max(18, 13 + degNorm * 16)
+          : i <= 65
+          ? Math.max(9.5, 7.5 + degNorm * 12)
+          : Math.max(4.0, 3.6 + degNorm * 7.2);
+
+        const bx = Math.cos(angle) * finalDist;
+        const by = Math.sin(angle) * finalDist;
+        return {
+          ...n,
+          bx, by, x: bx, y: by,
+          r: planetR,
+          isStar: false,
+          hasRing: (i >= 1 && i <= 16) || (n.degree >= 26),
+          ringTilt: -0.34 + ((i % 7) - 3) * 0.13,
+          fixedCenter: false,
+        };
+      });
+
+      // Radial anti-overlap pass on base coords
+      const passes = N > 450 ? 16 : 30;
+      for (let p = 0; p < passes; p++) {
+        for (let i = 1; i < N; i++) {
+          const a = nodes[i];
+          for (let j = i + 1; j < N; j++) {
+            const b = nodes[j];
+            const dx = b.bx - a.bx;
+            const dy = b.by - a.by;
+            const minSep = (a.r + b.r) * (1.75 + spread * 0.25) + 20;
+            if (Math.abs(dx) > minSep || Math.abs(dy) > minSep) continue;
+            const d2 = dx * dx + dy * dy + 0.01;
+            if (d2 < minSep * minSep) {
+              const d = Math.sqrt(d2);
+              const push = (minSep - d) * 0.35;
+              const px = (dx / d) * push;
+              const py = (dy / d) * push;
+              a.bx -= px; a.by -= py;
+              b.bx += px; b.by += py;
+            }
+          }
+        }
+      }
+      for (const n of nodes) { n.x = n.bx; n.y = n.by; }
+
+      seedSpiralDust(baseGalaxyR);
+      nodeMap = new Map(nodes.map(n => [n.id, n]));
+      edges = rawEdges
+        .filter(e => nodeMap.has(e.source) && nodeMap.has(e.target))
+        .map(e => ({ ...e, s: nodeMap.get(e.source), t: nodeMap.get(e.target) }));
+
+      camX = 0;
+      camY = 0;
+      const fitR = Math.max(...nodes.map(n => Math.hypot(n.bx, n.by)), 420);
+      const minSide = Math.min(W * 0.88, H * 0.82);
+      zoom = Math.max(0.16, Math.min(0.84, (minSide * 0.49) / fitR));
+      telZoom.textContent = zoom.toFixed(2) + 'x';
+    }
+
+    function getNeighborSet(node) {
+      const s = new Set();
+      if (!node) return s;
+      s.add(node.id);
+      for (const e of edges) {
+        if (e.s.id === node.id) s.add(e.t.id);
+        else if (e.t.id === node.id) s.add(e.s.id);
+      }
+      return s;
+    }
+
+    // Draw Photorealistic Solar Plasma Central Star + Anamorphic Flare + Sci-Fi Astrometry Ring
+    function drawPhotorealStar(node, isLight, timeSec) {
+      const r = node.r;
+      const pulse = 1 + Math.sin(timeSec * 1.9) * 0.035;
+
+      ctx.save();
+      // 1. Precision rotating HUD telemetry ring around the star
+      ctx.save();
+      ctx.rotate(timeSec * 0.07);
+      ctx.strokeStyle = isLight ? 'rgba(185, 119, 25, 0.28)' : 'rgba(94, 234, 212, 0.30)';
+      ctx.lineWidth = 1.4 / Math.max(zoom, 0.3);
+      ctx.setLineDash([12 / Math.max(zoom, 0.35), 8 / Math.max(zoom, 0.35)]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 2.15, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // 12 precision degree ticks
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r * 2.22, Math.sin(a) * r * 2.22);
+        ctx.lineTo(Math.cos(a) * r * 2.42, Math.sin(a) * r * 2.42);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 2. Restrained realistic corona (deep black stays dominant!)
+      if (!isLight) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r * 3.1 * pulse);
+        g.addColorStop(0, 'rgba(255, 228, 175, 0.42)');
+        g.addColorStop(0.30, 'rgba(235, 148, 52, 0.18)');
+        g.addColorStop(0.65, 'rgba(180, 62, 34, 0.05)');
+        g.addColorStop(1, 'rgba(180, 62, 34, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 3.1 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Thin razor-sharp Star Wars anamorphic optical streak
+        const flW = r * 5.2 * pulse;
+        const fl = ctx.createLinearGradient(-flW, 0, flW, 0);
+        fl.addColorStop(0, 'rgba(125, 211, 252, 0)');
+        fl.addColorStop(0.36, 'rgba(125, 211, 252, 0.14)');
+        fl.addColorStop(0.5, 'rgba(255, 240, 200, 0.42)');
+        fl.addColorStop(0.64, 'rgba(125, 211, 252, 0.14)');
+        fl.addColorStop(1, 'rgba(125, 211, 252, 0)');
+        ctx.fillStyle = fl;
+        ctx.fillRect(-flW, -r * 0.045, flW * 2, r * 0.09);
+        ctx.restore();
+      }
+
+      // 3. Real SDO-style solar granulation texture sprite rotating gently
+      if (sunImg.complete && sunImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.rotate(timeSec * 0.03);
+        const drawSz = r * 3.25 * pulse;
+        ctx.drawImage(sunImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#F59E0B';
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Draw Photorealistic Textured 3D Planet + Cassini Divided Rings + Sci-Fi Target Lock Reticle!
+    function drawPhotorealPlanet(node, isLight, isSelf, alpha, timeSec) {
+      const meta = getMeta(node.type);
+      const r = node.r;
+      const sprite = planetImgs[node.type] || planetImgs.other;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(node.x, node.y);
+
+      // Subtle tight planetary rim glow (restrained, never washes out dark space!)
+      if (!isLight || isSelf) {
+        const haloR = r * (isSelf ? 2.4 : (node.hasRing ? 1.8 : 1.55));
+        const halo = ctx.createRadialGradient(0, 0, r * 0.55, 0, 0, haloR);
+        halo.addColorStop(0, meta.color + (isSelf ? '66' : '24'));
+        halo.addColorStop(1, meta.color + '00');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Back half of realistic dual-band Cassini Ring for major planets
+      if (node.hasRing) {
+        ctx.save();
+        ctx.rotate(node.ringTilt);
+        ctx.strokeStyle = meta.ringCol;
+        ctx.lineWidth = Math.max(1.2, r * 0.22);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.78, r * 0.48, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        // Outer translucent ring separated by Cassini gap!
+        ctx.lineWidth = Math.max(0.8, r * 0.12);
+        ctx.globalAlpha = alpha * 0.65;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 2.22, r * 0.62, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Textured 3D planet sphere, rotated so its sunlit hemisphere faces the central star (0,0)!
+      const angleToStar = Math.atan2(-node.y, -node.x);
+      // Our pre-baked sprites have light from top-left (-0.55, -0.42) ≈ -2.49 rad
+      const spriteRot = angleToStar - (-2.49);
+      if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+        ctx.save();
+        ctx.rotate(spriteRot);
+        const drawR = r * 1.14; // sprite planet fills 88% of 192px canvas
+        ctx.drawImage(sprite, -drawR, -drawR, drawR * 2, drawR * 2);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = meta.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Front half of dual-band Cassini Ring
+      if (node.hasRing) {
+        ctx.save();
+        ctx.rotate(node.ringTilt);
+        ctx.strokeStyle = meta.ringCol;
+        ctx.lineWidth = Math.max(1.3, r * 0.22);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.78, r * 0.48, 0, 0, Math.PI);
+        ctx.stroke();
+        ctx.lineWidth = Math.max(0.8, r * 0.12);
+        ctx.globalAlpha = alpha * 0.7;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 2.22, r * 0.62, 0, 0, Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Sci-Fi Target Lock Reticle when hovered or selected!
+      if (isSelf) {
+        const lockR = Math.max(r * 1.75, r + 14 / Math.max(zoom, 0.35));
+        ctx.save();
+        ctx.rotate(timeSec * 0.85);
+        ctx.strokeStyle = isLight ? '#C62828' : '#5EEAD4';
+        ctx.lineWidth = 1.8 / Math.max(zoom, 0.35);
+        for (let k = 0; k < 4; k++) {
+          const a0 = k * (Math.PI / 2) + 0.22;
+          const a1 = a0 + 0.85;
+          ctx.beginPath();
+          ctx.arc(0, 0, lockR, a0, a1);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.rotate(-timeSec * 0.45);
+        ctx.strokeStyle = isLight ? 'rgba(185,119,25,0.75)' : 'rgba(246,197,107,0.85)';
+        ctx.lineWidth = 1.2 / Math.max(zoom, 0.35);
+        ctx.setLineDash([4 / Math.max(zoom, 0.35), 6 / Math.max(zoom, 0.35)]);
+        ctx.beginPath();
+        ctx.arc(0, 0, lockR * 1.24, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawAstrometryGrid(isLight, timeSec) {
+      const rings = 5;
+      const lineW = 1.0 / Math.max(zoom, 0.25);
+      for (let i = 1; i <= rings; i++) {
+        const rr = (maxRadiusWorld / rings) * i;
+        ctx.strokeStyle = isLight ? 'rgba(30, 58, 95, 0.07)' : 'rgba(94, 234, 212, 0.08)';
+        ctx.lineWidth = lineW;
+        ctx.setLineDash(i % 2 === 0 ? [10 / Math.max(zoom, 0.3), 10 / Math.max(zoom, 0.3)] : []);
+        ctx.beginPath();
+        ctx.arc(0, 0, rr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Precision cardinal azimuth lines & degree markers (000°, 090°, 180°, 270°)
+      const outer = maxRadiusWorld * 1.05;
+      ctx.strokeStyle = isLight ? 'rgba(30, 58, 95, 0.055)' : 'rgba(96, 165, 250, 0.07)';
+      ctx.lineWidth = lineW;
+      ctx.beginPath();
+      ctx.moveTo(-outer, 0); ctx.lineTo(outer, 0);
+      ctx.moveTo(0, -outer); ctx.lineTo(0, outer);
+      ctx.stroke();
+
+      // Subtle holographic radar sweep sector
+      if (!isLight) {
+        ctx.save();
+        ctx.rotate(timeSec * 0.14);
+        const sweep = ctx.createRadialGradient(0, 0, 60, 0, 0, maxRadiusWorld);
+        sweep.addColorStop(0, 'rgba(94, 234, 212, 0.05)');
+        sweep.addColorStop(0.6, 'rgba(96, 165, 250, 0.025)');
+        sweep.addColorStop(1, 'rgba(96, 165, 250, 0)');
+        ctx.fillStyle = sweep;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, maxRadiusWorld, 0, 0.26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Degree labels at cardinal edges
+      const fsz = Math.round(11 / Math.max(zoom, 0.32));
+      ctx.font = `600 ${fsz}px Consolas, monospace`;
+      ctx.fillStyle = isLight ? 'rgba(30, 58, 95, 0.32)' : 'rgba(94, 234, 212, 0.32)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const rLab = maxRadiusWorld * 1.08;
+      ctx.fillText('000° N', 0, -rLab);
+      ctx.fillText('090° E', rLab, 0);
+      ctx.fillText('180° S', 0, rLab);
+      ctx.fillText('270° W', -rLab, 0);
+    }
+
+    function render(nowMs) {
+      const timeSec = nowMs * 0.001;
+      pulseT = (pulseT + 0.009) % 1;
+      const isLight = document.body.classList.contains('light');
+
+      // Gentle alive galaxy rotation (pauses smoothly while hovering/dragging/selected!)
+      if (orbitOn && !hoverNode && !selectedNode && !dragNode) {
+        galaxyRot += 0.00055;
+      }
+      const cosR = Math.cos(galaxyRot);
+      const sinR = Math.sin(galaxyRot);
+      for (let i = 1; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (n === dragNode) continue;
+        n.x = n.bx * cosR - n.by * sinR;
+        n.y = n.bx * sinR + n.by * cosR;
+      }
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 1. Photorealistic 2560x1440 Milky Way Nebula Backdrop with 3D Parallax!
+      if (isLight) {
+        const bg = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+        bg.addColorStop(0, '#FFFFFF');
+        bg.addColorStop(0.6, '#F4F7FC');
+        bg.addColorStop(1, '#E5ECF7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        ctx.fillStyle = '#000104';
+        ctx.fillRect(0, 0, W, H);
+        if (milkyImg.complete && milkyImg.naturalWidth > 0) {
+          // Cover viewport with 12% headroom for silky parallax depth
+          const imgRatio = milkyImg.naturalWidth / milkyImg.naturalHeight;
+          const viewRatio = W / H;
+          let dw, dh;
+          if (viewRatio > imgRatio) { dw = W * 1.14; dh = dw / imgRatio; }
+          else { dh = H * 1.14; dw = dh * imgRatio; }
+          const px = (W - dw) / 2 - mouseNormX * 26 + Math.max(-55, Math.min(55, camX * 0.04));
+          const py = (H - dh) / 2 - mouseNormY * 18 + Math.max(-40, Math.min(40, camY * 0.04));
+          ctx.save();
+          ctx.globalAlpha = 0.88;
+          ctx.drawImage(milkyImg, px, py, dw, dh);
+          ctx.restore();
+        }
+
+        // Occasional delicate shooting star
+        if (!meteor && nowMs > nextMeteorAt) {
+          meteor = {
+            x: Math.random() * W * 0.65 + W * 0.1,
+            y: Math.random() * H * 0.38,
+            vx: 6.2 + Math.random() * 2.5,
+            vy: 2.3 + Math.random() * 1.3,
+            life: 1.0,
+          };
+          nextMeteorAt = nowMs + 6500 + Math.random() * 6500;
+        }
+        if (meteor) {
+          const mg = ctx.createLinearGradient(meteor.x, meteor.y, meteor.x - meteor.vx * 18, meteor.y - meteor.vy * 18);
+          mg.addColorStop(0, `rgba(225, 250, 255, ${(meteor.life * 0.9).toFixed(2)})`);
+          mg.addColorStop(1, 'rgba(94, 234, 212, 0)');
+          ctx.strokeStyle = mg;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(meteor.x, meteor.y);
+          ctx.lineTo(meteor.x - meteor.vx * 18, meteor.y - meteor.vy * 18);
+          ctx.stroke();
+          meteor.x += meteor.vx;
+          meteor.y += meteor.vy;
+          meteor.life -= 0.017;
+          if (meteor.life <= 0) meteor = null;
+        }
+      }
+
+      // 2. World Space Camera
+      ctx.translate(W / 2 + camX, H / 2 + camY);
+      ctx.scale(zoom, zoom);
+
+      // 3. Sci-Fi Observatory Astrometry Polar Grid
+      drawAstrometryGrid(isLight, timeSec);
+
+      // 4. Delicate Spiral Arm Cosmic Stardust drifting with galaxy rotation
+      if (!isLight) {
+        for (const dp of dustParticles) {
+          const dx = dp.baseX * cosR - dp.baseY * sinR;
+          const dy = dp.baseX * sinR + dp.baseY * cosR;
+          const tw = dp.alpha * (0.6 + 0.4 * Math.sin(timeSec * 1.5 + dp.phase));
+          ctx.globalAlpha = tw;
+          ctx.fillStyle = dp.color;
+          ctx.beginPath();
+          ctx.arc(dx, dy, dp.sz / Math.max(zoom, 0.35), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      const focusNode = hoverNode || selectedNode;
+      const focusNbrs = getNeighborSet(focusNode);
+
+      // 5. Curved Gravitational Energy Arcs (Edges)
+      for (const e of edges) {
+        const isHi = focusNode && (e.s.id === focusNode.id || e.t.id === focusNode.id);
+        const typeDim = activeFilter && (e.s.type !== activeFilter && e.t.type !== activeFilter);
+
+        let alpha = isLight ? 0.14 : 0.085;
+        if (focusNode) alpha = isHi ? 0.88 : 0.016;
+        else if (typeDim) alpha = 0.016;
+
+        const mx = (e.s.x + e.t.x) / 2;
+        const my = (e.s.y + e.t.y) / 2;
+        const dx = e.t.x - e.s.x;
+        const dy = e.t.y - e.s.y;
+        const cpx = mx - dy * 0.075;
+        const cpy = my + dx * 0.075;
+
+        ctx.beginPath();
+        ctx.moveTo(e.s.x, e.s.y);
+        ctx.quadraticCurveTo(cpx, cpy, e.t.x, e.t.y);
+        if (isHi) {
+          // Outer soft cyan glow + crisp golden core line
+          if (!isLight) {
+            ctx.strokeStyle = 'rgba(94, 234, 212, 0.34)';
+            ctx.lineWidth = 4.6 / Math.max(zoom, 0.35);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = isLight ? `rgba(185, 28, 28, ${alpha})` : `rgba(246, 197, 107, ${alpha})`;
+          ctx.lineWidth = 1.8 / Math.max(zoom, 0.35);
+          ctx.stroke();
+
+          // Traveling photon energy pulse
+          const u = pulseT, inv = 1 - u;
+          const px = inv * inv * e.s.x + 2 * inv * u * cpx + u * u * e.t.x;
+          const py = inv * inv * e.s.y + 2 * inv * u * cpy + u * u * e.t.y;
+          ctx.fillStyle = isLight ? '#B91C1C' : '#ECFEFF';
+          ctx.beginPath();
+          ctx.arc(px, py, 3.4 / Math.max(zoom, 0.38), 0, Math.PI * 2);
+          ctx.fill();
+
+          if (e.label && zoom >= 0.24) {
+            const lx = (e.s.x + 2 * cpx + e.t.x) / 4;
+            const ly = (e.s.y + 2 * cpy + e.t.y) / 4;
+            const fsz = Math.round(11 / Math.max(zoom, 0.5));
+            ctx.font = `600 ${fsz}px "Microsoft YaHei", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const tw = ctx.measureText(e.label).width;
+            ctx.fillStyle = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(4,10,24,0.88)';
+            ctx.fillRect(lx - tw / 2 - 5, ly - fsz * 0.72, tw + 10, fsz * 1.44);
+            ctx.fillStyle = isLight ? '#8E1A1C' : '#5EEAD4';
+            ctx.fillText(e.label, lx, ly);
+          }
+        } else {
+          ctx.strokeStyle = isLight ? `rgba(51, 65, 85, ${alpha})` : `rgba(120, 180, 250, ${alpha})`;
+          ctx.lineWidth = 0.85 / Math.max(zoom, 0.35);
+          ctx.stroke();
+        }
+      }
+
+      // 6. Render Planets (back to front) then Photorealistic Central Star
+      for (let i = nodes.length - 1; i >= 1; i--) {
+        const node = nodes[i];
+        const isSelf = focusNode && node.id === focusNode.id;
+        const isNbr = focusNode && focusNbrs.has(node.id);
+        const typeMatch = !activeFilter || node.type === activeFilter;
+        let alpha = 1;
+        if (focusNode && !isNbr) alpha = 0.14;
+        else if (!focusNode && !typeMatch) alpha = 0.14;
+        drawPhotorealPlanet(node, isLight, isSelf, alpha, timeSec);
+      }
+
+      if (nodes[0]) {
+        const star = nodes[0];
+        ctx.save();
+        ctx.globalAlpha = focusNode && !focusNbrs.has(star.id) ? 0.28 : 1;
+        drawPhotorealStar(star, isLight, timeSec);
+        ctx.restore();
+      }
+
+      // 7. Crisp Adaptive Labels
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+        const isSelf = focusNode && node.id === focusNode.id;
+        const isNbr = focusNode && focusNbrs.has(node.id);
+        const typeMatch = !activeFilter || node.type === activeFilter;
+
+        const isMajor = node.isStar || i <= 16;
+        const isMed = i <= 75;
+        const show = isSelf || isNbr || (!focusNode && typeMatch && (isMajor || (isMed && zoom >= 0.36) || (zoom >= 0.78)));
+        if (!show) continue;
+
+        let alpha = 1;
+        if (focusNode && !isNbr) alpha = 0.08;
+        else if (!focusNode && !typeMatch) alpha = 0.1;
+
+        const rawSize = node.isStar ? 16.5 : (isSelf ? 14 : (isMajor ? 12 : 10.6));
+        const fontSize = Math.round(Math.min(28, rawSize / Math.max(zoom, 0.38)));
+        const txt = node.label.length > 14 ? node.label.slice(0, 14) + '…' : node.label;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = `${node.isStar || isSelf ? 700 : 600} ${fontSize}px "Microsoft YaHei", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        const ly = node.y + node.r + (node.hasRing ? 12 : 9);
+        const tw = ctx.measureText(txt).width;
+
+        ctx.fillStyle = isLight ? 'rgba(255,255,255,0.82)' : 'rgba(3, 8, 20, 0.74)';
+        const padX = fontSize * 0.44;
+        const padY = fontSize * 0.18;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(node.x - tw / 2 - padX, ly - padY, tw + padX * 2, fontSize + padY * 2, fontSize * 0.42);
+        else ctx.rect(node.x - tw / 2 - padX, ly - padY, tw + padX * 2, fontSize + padY * 2);
+        ctx.fill();
+
+        if (isSelf || node.isStar) {
+          ctx.strokeStyle = isLight ? 'rgba(185,28,28,0.38)' : (node.isStar ? 'rgba(246,197,107,0.55)' : 'rgba(94,234,212,0.55)');
+          ctx.lineWidth = 1 / Math.max(zoom, 0.45);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = node.isStar ? (isLight ? '#8E1A1C' : '#FDE68A') : (isLight ? '#142033' : '#EEF6FF');
+        ctx.fillText(txt, node.x, ly);
+        ctx.restore();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+
+    // Coordinate & Hit Test
+    function screenToWorld(sx, sy) {
+      return { x: (sx - W / 2 - camX) / zoom, y: (sy - H / 2 - camY) / zoom };
+    }
+    function hitTest(sx, sy) {
+      const p = screenToWorld(sx, sy);
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const hr = n.r + 8 / Math.max(zoom, 0.35);
+        const dx = p.x - n.x, dy = p.y - n.y;
+        if (dx * dx + dy * dy <= hr * hr) return n;
+      }
+      return null;
+    }
+
+    function selectNode(node) {
+      selectedNode = node;
+      if (!node) { inspector.classList.remove('show'); return; }
+      const meta = getMeta(node.type);
+      document.getElementById('insThumb').src = node.isStar ? './sun_core.png' : `./planets/${PLANET_TYPES[node.type] ? node.type : 'other'}.png`;
+      document.getElementById('insCode').textContent = node.isStar ? 'PRIMARY STAR // SYSTEM CORE' : `PLANET // ${node.type.toUpperCase()}`;
+      document.getElementById('insName').textContent = node.label;
+      document.getElementById('insTags').innerHTML = `
+        <span class="ins-tag" style="color:${meta.color}">${node.isStar ? '核心恒星' : meta.label}</span>
+        <span class="ins-tag">引力连接：${node.degree}</span>
+      `;
+      document.getElementById('insDesc').textContent = node.desc || '来自珠海科技学院数字迎新知识图谱的真实实体节点。';
+      document.getElementById('insAskBtn').href = `./index.html?q=${encodeURIComponent('请介绍一下珠海科技学院的' + node.label + '相关信息')}`;
+
+      const nbrs = [];
+      for (const e of edges) {
+        if (e.s.id === node.id) nbrs.push({ node: e.t, label: e.label });
+        else if (e.t.id === node.id) nbrs.push({ node: e.s, label: e.label });
+      }
+      nbrs.sort((a, b) => b.node.degree - a.node.degree);
+      document.getElementById('insNbrTitle').textContent = `GRAVITY LINKS (${nbrs.length})`;
+      const list = document.getElementById('insNbrList');
+      list.innerHTML = '';
+      nbrs.slice(0, 20).forEach(it => {
+        const div = document.createElement('div');
+        div.className = 'nbr-item';
+        div.innerHTML = `<span>${it.node.label}</span><small>${it.label || it.node.degree}</small>`;
+        div.addEventListener('click', () => selectNode(it.node));
+        list.appendChild(div);
+      });
+      inspector.classList.add('show');
+    }
+
+    // Pointer Events
+    canvas.addEventListener('mousedown', (e) => {
+      const hit = hitTest(e.clientX, e.clientY);
+      lastMX = e.clientX; lastMY = e.clientY;
+      if (hit) { dragNode = hit; selectNode(hit); }
+      else { isPanning = true; }
+    });
+    window.addEventListener('mousemove', (e) => {
+      mouseNormX = (e.clientX / W - 0.5) * 2;
+      mouseNormY = (e.clientY / H - 0.5) * 2;
+      const wp = screenToWorld(e.clientX, e.clientY);
+      telCoord.textContent = `${wp.x >= 0 ? '+' : ''}${Math.round(wp.x)}, ${wp.y >= 0 ? '+' : ''}${Math.round(wp.y)}`;
+
+      if (dragNode && !dragNode.fixedCenter) {
+        dragNode.x = wp.x; dragNode.y = wp.y;
+        // Back-rotate into base coords so it stays where user placed it!
+        const c = Math.cos(-galaxyRot), s = Math.sin(-galaxyRot);
+        dragNode.bx = wp.x * c - wp.y * s;
+        dragNode.by = wp.x * s + wp.y * c;
+        return;
+      }
+      if (isPanning) {
+        camX += e.clientX - lastMX; camY += e.clientY - lastMY;
+        lastMX = e.clientX; lastMY = e.clientY;
+        return;
+      }
+      hoverNode = hitTest(e.clientX, e.clientY);
+      canvas.classList.toggle('hover-node', !!hoverNode);
+    });
+    window.addEventListener('mouseup', () => { dragNode = null; isPanning = false; });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      zoom = Math.max(0.10, Math.min(3.0, zoom * (e.deltaY < 0 ? 1.14 : 0.87)));
+      telZoom.textContent = zoom.toFixed(2) + 'x';
+    }, { passive: false });
+
+    // Controls
+    document.getElementById('insClose').addEventListener('click', () => selectNode(null));
+    document.getElementById('insFocusBtn').addEventListener('click', () => {
+      if (selectedNode) loadGraph(selectedNode.id);
+    });
+    document.getElementById('searchBtn').addEventListener('click', () => {
+      const q = searchInput.value.trim(); if (q) loadGraph(q);
+    });
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { const q = searchInput.value.trim(); if (q) loadGraph(q); }
+    });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      searchInput.value = '';
+      activeFilter = null;
+      document.querySelectorAll('.legend-item').forEach(el => el.classList.remove('dim'));
+      loadGraph('');
+    });
+    document.querySelectorAll('.jump-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        searchInput.value = btn.dataset.focus;
+        loadGraph(btn.dataset.focus);
+      });
+    });
+
+    limitSlider.addEventListener('input', () => { limitVal.textContent = limitSlider.value; });
+    limitSlider.addEventListener('change', () => loadGraph(currentFocus));
+    spreadSlider.addEventListener('input', () => { spreadVal.textContent = `${Number(spreadSlider.value).toFixed(1)}x`; });
+    spreadSlider.addEventListener('change', () => loadGraph(currentFocus));
+
+    orbitBtn.addEventListener('click', () => {
+      orbitOn = !orbitOn;
+      orbitBtn.textContent = orbitOn ? '公转: 开' : '公转: 停';
+      orbitBtn.classList.toggle('active-on', orbitOn);
+    });
+
+    document.getElementById('themeBtn').addEventListener('click', (e) => {
+      const isLight = document.body.classList.toggle('light');
+      e.target.textContent = isLight ? '深空观测' : '浅色星图';
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.download = `珠科数字迎新_写实知识星系_${currentFocus || '800星全景'}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      showToast('高清写实知识星系 PNG 已保存');
+    });
+
+    // Boot
+    const initFocus = (new URLSearchParams(window.location.search).get('focus') || '').trim();
+    if (initFocus) { searchInput.value = initFocus; loadGraph(initFocus); }
+    else { loadGraph(''); }
+  </script>
+</body>
+</html>
