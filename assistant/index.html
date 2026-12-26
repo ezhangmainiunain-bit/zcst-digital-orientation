@@ -13,7 +13,10 @@
   .nav{display:flex;gap:7px;flex-wrap:wrap;}
   .nav a{color:#e7f0fc;text-decoration:none;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);padding:6px 12px;border-radius:999px;font-size:12.5px;}
   .nav a.gold{background:var(--gold);color:#111a28;border-color:var(--gold);font-weight:700;}
-  main{max-width:1060px;margin:0 auto;padding:18px 14px 44px;}
+  main{max-width:1060px;margin:0 auto;padding:16px 14px 44px;}
+  .sec-notice{background:linear-gradient(135deg,rgba(226,180,83,.18),rgba(19,42,74,.88));border:1.5px solid rgba(226,180,83,.62);border-radius:12px;padding:11px 14px;margin-bottom:13px;font-size:13px;line-height:1.68;color:#f8ebd0;}
+  .sec-notice strong{color:#ffd984;}
+  .sec-notice .link-inline{color:#101826;background:#e2b453;padding:2px 8px;border-radius:999px;font-weight:700;cursor:pointer;border:none;font-size:12px;margin:0 2px;}
   .mode-bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center;justify-content:space-between;}
   .mode-tabs{display:flex;gap:8px;flex-wrap:wrap;}
   .mbtn{background:var(--panel);color:#cfe0f7;border:1px solid var(--line);padding:9px 15px;border-radius:11px;cursor:pointer;font-size:13.5px;font-weight:600;transition:.15s;}
@@ -85,6 +88,9 @@
 </header>
 
 <main>
+  <div class="sec-notice">
+    <strong>🔒 安全展示说明：</strong>为防止公开 GitHub 仓库泄露 API 密钥，公网展示站已做<strong>无密钥安全隔离</strong>，当前支持免登录直接检索 513 条校本知识库、3,176 节点星图（每问自动绘制本问局部星图）及学费／门禁规则计算。完整接入 <strong>LightRAG 1.5.8 ＋ deepseek-flash 三智能体</strong> 的真实 AI 运行记录，请点此查看 <button class="link-inline" onclick="switchMode('replay')">🧪 Q1–Q9 本地多智能体实测档案</button>，第 18 周答辩现场将实机演示实时大模型问答。
+  </div>
   <div class="mode-bar">
     <div class="mode-tabs">
       <button id="btnLive" class="mbtn on" onclick="switchMode('live')">💬 自由提问（在线知识库＋星图）</button>
@@ -181,9 +187,9 @@ async function initData(){
         adj[id] = [];
       }
       for(const e of edges){
-        const s = e.source, t = e.target;
-        if(adj[s]) adj[s].push({to:t, rel:e.keywords || e.label || e.description || ''});
-        if(adj[t]) adj[t].push({to:s, rel:e.keywords || e.label || e.description || ''});
+        const s = e.s || e.source, t = e.t || e.target, rel = e.l || e.keywords || e.label || e.d || '';
+        if(adj[s]) adj[s].push({to:t, rel});
+        if(adj[t]) adj[t].push({to:s, rel});
       }
       GRAPH = {nodes, edges, adj, nodeMap};
       graphReady = true;
@@ -287,21 +293,26 @@ function searchKB(q, topK = 3){
   const hitAnchors = anchors.filter(a => norm.includes(a));
 
   const scored = [];
+  const penaltyTerms = ['挂失','盗刷','丢了','丢失','补办','注销','遗失'];
+  const qHasPenalty = penaltyTerms.some(p => norm.includes(p));
   for(const item of KB){
     const titleStr = (item.q + ' ' + item.tag).toLowerCase();
     const fullStr = (titleStr + ' ' + item.a).toLowerCase();
     let score = 0;
+    let anchorHitsInTitle = 0;
     for(const a of hitAnchors){
-      if(titleStr.includes(a)) score += 16;
-      else if(fullStr.includes(a)) score += 7;
+      if(titleStr.includes(a)){ score += 22; anchorHitsInTitle++; }
+      else if(fullStr.includes(a)){ score += 6; }
     }
+    if(anchorHitsInTitle >= 2) score += anchorHitsInTitle * 12;
     for(const t of qToks){
       if(t.length < 2) continue;
-      if(titleStr.includes(t)) score += (t.length >= 3 ? 5 : 3);
-      else if(fullStr.includes(t)) score += (t.length >= 3 ? 2 : 1);
+      if(titleStr.includes(t)) score += (t.length >= 3 ? 6 : 3);
+      else if(fullStr.includes(t)) score += (t.length >= 3 ? 1.5 : 0.8);
     }
-    if(item.type === 'faq') score *= 1.15;
-    if(score > 4) scored.push({score, item});
+    if(!qHasPenalty && penaltyTerms.some(p => titleStr.includes(p))) score *= 0.35;
+    if(item.type === 'faq') score *= 1.1;
+    if(score > 6) scored.push({score, item});
   }
   scored.sort((a,b) => b.score - a.score);
   // Deduplicate similar answers
@@ -322,8 +333,16 @@ function buildMiniGraphData(q, kbHits){
   for(const n of GRAPH.nodes){
     const id = n.id || n.name || n.label;
     if(!id || id.length < 2 || id === '珠海科技学院') continue;
-    if(norm.includes(id)) candidates.push({id, score: 40 + id.length * 4 + Math.min((GRAPH.adj[id]||[]).length, 20)});
-    else if(blob.includes(id)) candidates.push({id, score: 10 + id.length * 2 + Math.min((GRAPH.adj[id]||[]).length, 10)});
+    const deg = (GRAPH.adj[id] || []).length;
+    if(deg < 2) continue;
+    const posInQ = norm.indexOf(id);
+    if(posInQ !== -1){
+      // Strongly prefer the earliest-mentioned campus entity in user's question (e.g., 竹园 in "住在竹园去旧饭...")
+      const earlyBonus = Math.max(0, 40 - posInQ);
+      candidates.push({id, score: 80 + earlyBonus + id.length * 3 + Math.min(deg, 12)});
+    } else if(blob.includes(id)){
+      candidates.push({id, score: 12 + id.length * 2 + Math.min(deg, 10)});
+    }
   }
   candidates.sort((a,b) => b.score - a.score);
   const centerId = candidates.length ? candidates[0].id : '珠海科技学院';
